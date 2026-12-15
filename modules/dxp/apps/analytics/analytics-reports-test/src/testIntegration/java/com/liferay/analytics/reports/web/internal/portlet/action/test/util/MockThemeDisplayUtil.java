@@ -35,6 +35,7 @@ public class MockThemeDisplayUtil {
 		themeDisplay.setLocale(
 			LocaleUtil.fromLanguageId(group.getDefaultLanguageId()));
 		themeDisplay.setLocale(locale);
+		themeDisplay.setPlid(layout.getPlid());
 		themeDisplay.setPortalDomain("localhost");
 		themeDisplay.setPortalURL(company.getPortalURL(group.getGroupId()));
 		themeDisplay.setSecure(true);

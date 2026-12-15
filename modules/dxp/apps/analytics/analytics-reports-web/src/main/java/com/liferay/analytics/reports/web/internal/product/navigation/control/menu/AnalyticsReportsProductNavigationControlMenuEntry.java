@@ -15,6 +15,7 @@ import com.liferay.analytics.reports.web.internal.constants.ProductNavigationCon
 import com.liferay.analytics.reports.web.internal.events.LogoutPreAction;
 import com.liferay.analytics.reports.web.internal.info.item.provider.util.AnalyticsReportsInfoItemObjectProviderRegistryUtil;
 import com.liferay.analytics.reports.web.internal.template.AnalyticsReportsTemplateContextContributor;
+import com.liferay.analytics.reports.web.internal.util.AnalyticsReportsInfoItemUtil;
 import com.liferay.analytics.reports.web.internal.util.AnalyticsReportsUtil;
 import com.liferay.analytics.settings.rest.manager.AnalyticsSettingsManager;
 import com.liferay.frontend.taglib.clay.servlet.taglib.ButtonTag;
@@ -23,9 +24,6 @@ import com.liferay.info.item.ClassPKInfoItemIdentifier;
 import com.liferay.info.item.InfoItemReference;
 import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.petra.reflect.ReflectionUtil;
-import com.liferay.petra.sql.dsl.DSLQueryFactoryUtil;
-import com.liferay.petra.sql.dsl.expression.Predicate;
-import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.content.security.policy.ContentSecurityPolicyNonceProviderUtil;
@@ -35,17 +33,11 @@ import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.Layout;
-import com.liferay.portal.kernel.model.PortletPreferencesTable;
 import com.liferay.portal.kernel.portlet.PortletURLFactory;
 import com.liferay.portal.kernel.portlet.url.builder.PortletURLBuilder;
-import com.liferay.portal.kernel.security.permission.ActionKeys;
-import com.liferay.portal.kernel.security.permission.PermissionChecker;
-import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
-import com.liferay.portal.kernel.service.PortletPreferencesLocalService;
 import com.liferay.portal.kernel.template.TemplateContextContributor;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.Constants;
-import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HtmlUtil;
 import com.liferay.portal.kernel.util.MapUtil;
@@ -53,7 +45,6 @@ import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.ResourceBundleUtil;
 import com.liferay.portal.kernel.util.StringUtil;
-import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.template.react.renderer.ComponentDescriptor;
 import com.liferay.portal.template.react.renderer.ReactRenderer;
@@ -73,15 +64,9 @@ import jakarta.servlet.jsp.PageContext;
 import java.io.IOException;
 import java.io.Writer;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.ResourceBundle;
-import java.util.Set;
 
 import org.osgi.framework.BundleContext;
 import org.osgi.service.component.annotations.Activate;
@@ -235,9 +220,9 @@ public class AnalyticsReportsProductNavigationControlMenuEntry
 
 		if ((analyticsReportsInfoItem == null) ||
 			(!analyticsReportsInfoItem.isShow(analyticsReportsInfoItemObject) &&
-			 !_hasResourcePermission(
-				 ActionKeys.UPDATE, httpServletRequest.getParameter("p_l_id"),
-				 _resourceNames, themeDisplay))) {
+			 !AnalyticsReportsInfoItemUtil.hasResourcePermission(
+				 ParamUtil.getLong(httpServletRequest, "p_l_id"),
+				 themeDisplay))) {
 
 			return false;
 		}
@@ -359,80 +344,6 @@ public class AnalyticsReportsProductNavigationControlMenuEntry
 		return infoItemReference;
 	}
 
-	private List<String> _getResourceNames(
-		String portletId, Map<String, List<String>> resourceNames) {
-
-		for (Map.Entry<String, List<String>> entry : resourceNames.entrySet()) {
-			if (portletId.contains(entry.getKey())) {
-				return entry.getValue();
-			}
-		}
-
-		return Collections.emptyList();
-	}
-
-	private boolean _hasResourcePermission(
-		String actionId, String plid, Map<String, List<String>> resourceNames,
-		ThemeDisplay themeDisplay) {
-
-		if (!themeDisplay.isSignedIn()) {
-			return false;
-		}
-
-		if (Validator.isNotNull(plid)) {
-			PermissionChecker permissionChecker =
-				PermissionThreadLocal.getPermissionChecker();
-
-			Set<String> resourceNamesSet = new HashSet<>();
-
-			Predicate predicate = null;
-
-			for (String resourceName : resourceNames.keySet()) {
-				if (predicate == null) {
-					predicate = PortletPreferencesTable.INSTANCE.portletId.like(
-						StringUtil.quote(resourceName, CharPool.PERCENT));
-				}
-				else {
-					predicate = predicate.or(
-						PortletPreferencesTable.INSTANCE.portletId.like(
-							StringUtil.quote(resourceName, CharPool.PERCENT)));
-				}
-			}
-
-			List<String> portletIds = _portletPreferencesLocalService.dslQuery(
-				DSLQueryFactoryUtil.selectDistinct(
-					PortletPreferencesTable.INSTANCE.portletId
-				).from(
-					PortletPreferencesTable.INSTANCE
-				).where(
-					PortletPreferencesTable.INSTANCE.companyId.eq(
-						themeDisplay.getCompanyId()
-					).and(
-						PortletPreferencesTable.INSTANCE.plid.eq(
-							GetterUtil.getLong(plid))
-					).and(
-						Predicate.withParentheses(predicate)
-					)
-				));
-
-			for (String portletId : portletIds) {
-				resourceNamesSet.addAll(
-					_getResourceNames(portletId, resourceNames));
-			}
-
-			for (String resourceName : resourceNamesSet) {
-				if (permissionChecker.hasPermission(
-						themeDisplay.getScopeGroupId(), resourceName, "0",
-						actionId)) {
-
-					return true;
-				}
-			}
-		}
-
-		return false;
-	}
-
 	private void _processBodyBottomTagBody(PageContext pageContext) {
 		try {
 			HttpServletRequest httpServletRequest =
@@ -549,28 +460,9 @@ public class AnalyticsReportsProductNavigationControlMenuEntry
 	private String _portletNamespace;
 
 	@Reference
-	private PortletPreferencesLocalService _portletPreferencesLocalService;
-
-	@Reference
 	private PortletURLFactory _portletURLFactory;
 
 	@Reference
 	private ReactRenderer _reactRenderer;
-
-	private final Map<String, List<String>> _resourceNames =
-		HashMapBuilder.<String, List<String>>put(
-			"com_liferay_blogs_web_portlet_BlogsPortlet",
-			Arrays.asList("com.liferay.blogs.model.BlogsEntry")
-		).put(
-			"com_liferay_document_library_web_portlet_DLPortlet",
-			Arrays.asList(
-				"com.liferay.document.library",
-				"com.liferay.document.library.kernel.model.DLFileEntry")
-		).put(
-			"com_liferay_journal_content_web_portlet_JournalContentPortlet",
-			Arrays.asList(
-				"com.liferay.journal",
-				"com.liferay.journal.model.JournalArticle")
-		).build();
 
 }

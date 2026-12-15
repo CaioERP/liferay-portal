@@ -5,11 +5,13 @@
 
 package com.liferay.analytics.reports.web.internal.portlet.action;
 
+import com.liferay.analytics.reports.info.item.AnalyticsReportsInfoItemRegistry;
 import com.liferay.analytics.reports.web.internal.constants.AnalyticsReportsPortletKeys;
 import com.liferay.analytics.reports.web.internal.data.provider.AnalyticsReportsDataProvider;
 import com.liferay.analytics.reports.web.internal.model.ReferringURL;
 import com.liferay.analytics.reports.web.internal.model.TimeRange;
 import com.liferay.analytics.reports.web.internal.model.TimeSpan;
+import com.liferay.analytics.reports.web.internal.util.AnalyticsReportsInfoItemUtil;
 import com.liferay.analytics.settings.rest.manager.AnalyticsSettingsManager;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.json.JSONArray;
@@ -66,8 +68,8 @@ public class GetReferralTrafficSourcesMVCResourceCommand
 				new AnalyticsReportsDataProvider(
 					_analyticsSettingsManager, _http);
 
-			String canonicalURL = ParamUtil.getString(
-				resourceRequest, "canonicalURL");
+			String canonicalURL = AnalyticsReportsInfoItemUtil.getCanonicalURL(
+				_analyticsReportsInfoItemRegistry, resourceRequest);
 
 			String timeSpanKey = ParamUtil.getString(
 				resourceRequest, "timeSpanKey", TimeSpan.defaultTimeSpanKey());
@@ -168,6 +170,9 @@ public class GetReferralTrafficSourcesMVCResourceCommand
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		GetReferralTrafficSourcesMVCResourceCommand.class);
+
+	@Reference
+	private AnalyticsReportsInfoItemRegistry _analyticsReportsInfoItemRegistry;
 
 	@Reference
 	private AnalyticsSettingsManager _analyticsSettingsManager;

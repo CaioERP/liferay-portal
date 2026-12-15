@@ -5,9 +5,11 @@
 
 package com.liferay.analytics.reports.web.internal.portlet.action;
 
+import com.liferay.analytics.reports.info.item.AnalyticsReportsInfoItemRegistry;
 import com.liferay.analytics.reports.web.internal.constants.AnalyticsReportsPortletKeys;
 import com.liferay.analytics.reports.web.internal.data.provider.AnalyticsReportsDataProvider;
 import com.liferay.analytics.reports.web.internal.model.PageExperience;
+import com.liferay.analytics.reports.web.internal.util.AnalyticsReportsInfoItemUtil;
 import com.liferay.analytics.settings.rest.manager.AnalyticsSettingsManager;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactory;
@@ -19,7 +21,6 @@ import com.liferay.portal.kernel.portlet.bridges.mvc.BaseMVCResourceCommand;
 import com.liferay.portal.kernel.portlet.bridges.mvc.MVCResourceCommand;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.Http;
-import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.ResourceBundleUtil;
 import com.liferay.portal.kernel.util.WebKeys;
@@ -57,7 +58,8 @@ public class GetPageExperiencesMVCResourceCommand
 			List<PageExperience> pageExperiences =
 				analyticsReportsDataProvider.getPageExperiences(
 					_portal.getCompanyId(resourceRequest),
-					ParamUtil.getString(resourceRequest, "canonicalURL"));
+					AnalyticsReportsInfoItemUtil.getCanonicalURL(
+						_analyticsReportsInfoItemRegistry, resourceRequest));
 
 			JSONArray jsonArray = _jsonFactory.createJSONArray();
 
@@ -91,6 +93,9 @@ public class GetPageExperiencesMVCResourceCommand
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		GetPageExperiencesMVCResourceCommand.class);
+
+	@Reference
+	private AnalyticsReportsInfoItemRegistry _analyticsReportsInfoItemRegistry;
 
 	@Reference
 	private AnalyticsSettingsManager _analyticsSettingsManager;

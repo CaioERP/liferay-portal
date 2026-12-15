@@ -7,6 +7,7 @@ package com.liferay.analytics.reports.layout.display.page.internal.info.item;
 
 import com.liferay.analytics.reports.info.item.AnalyticsReportsInfoItem;
 import com.liferay.asset.display.page.model.AssetDisplayPageEntry;
+import com.liferay.asset.display.page.portlet.AssetDisplayPageFriendlyURLProvider;
 import com.liferay.asset.display.page.service.AssetDisplayPageEntryLocalService;
 import com.liferay.asset.display.page.util.AssetDisplayPageUtil;
 import com.liferay.asset.kernel.AssetRendererFactoryRegistryUtil;
@@ -16,6 +17,8 @@ import com.liferay.info.field.InfoField;
 import com.liferay.info.field.InfoFieldValue;
 import com.liferay.info.field.type.DateInfoFieldType;
 import com.liferay.info.field.type.TextInfoFieldType;
+import com.liferay.info.item.ClassPKInfoItemIdentifier;
+import com.liferay.info.item.InfoItemReference;
 import com.liferay.info.item.InfoItemServiceRegistry;
 import com.liferay.info.item.provider.InfoItemFieldValuesProvider;
 import com.liferay.info.type.WebImage;
@@ -43,6 +46,7 @@ import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
+import com.liferay.portal.kernel.util.Validator;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -142,6 +146,22 @@ public class LayoutDisplayPageObjectProviderAnalyticsReportsInfoItem
 		String completeURL = _portal.getCurrentCompleteURL(httpServletRequest);
 
 		try {
+			if (((initialLayoutDisplayPageObjectProvider == null) ||
+				 (initialLayoutDisplayPageObjectProvider.getClassNameId() !=
+					 layoutDisplayPageObjectProvider.getClassNameId()) ||
+				 (initialLayoutDisplayPageObjectProvider.getClassPK() !=
+					 layoutDisplayPageObjectProvider.getClassPK())) &&
+				Validator.isNull(
+					_assetDisplayPageFriendlyURLProvider.getFriendlyURL(
+						new InfoItemReference(
+							layoutDisplayPageObjectProvider.getClassName(),
+							new ClassPKInfoItemIdentifier(
+								layoutDisplayPageObjectProvider.getClassPK())),
+						locale, themeDisplay))) {
+
+				return StringPool.BLANK;
+			}
+
 			String canonicalURL = _portal.getCanonicalURL(
 				completeURL, themeDisplay, layout, false, false);
 
@@ -371,6 +391,10 @@ public class LayoutDisplayPageObjectProviderAnalyticsReportsInfoItem
 	@Reference
 	private AssetDisplayPageEntryLocalService
 		_assetDisplayPageEntryLocalService;
+
+	@Reference
+	private AssetDisplayPageFriendlyURLProvider
+		_assetDisplayPageFriendlyURLProvider;
 
 	@Reference
 	private GroupLocalService _groupLocalService;

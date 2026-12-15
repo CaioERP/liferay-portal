@@ -14,6 +14,7 @@ import com.liferay.analytics.reports.web.internal.data.provider.AnalyticsReports
 import com.liferay.analytics.reports.web.internal.info.item.provider.util.AnalyticsReportsInfoItemObjectProviderRegistryUtil;
 import com.liferay.analytics.reports.web.internal.model.TimeRange;
 import com.liferay.analytics.reports.web.internal.model.TimeSpan;
+import com.liferay.analytics.reports.web.internal.util.AnalyticsReportsInfoItemUtil;
 import com.liferay.analytics.reports.web.internal.util.AnalyticsReportsUtil;
 import com.liferay.analytics.settings.configuration.AnalyticsConfiguration;
 import com.liferay.analytics.settings.rest.manager.AnalyticsSettingsManager;
@@ -101,8 +102,9 @@ public class GetDataMVCResourceCommand extends BaseMVCResourceCommand {
 			resourceRequest);
 
 		try {
-			InfoItemReference infoItemReference = _getInfoItemReference(
-				httpServletRequest);
+			InfoItemReference infoItemReference =
+				AnalyticsReportsInfoItemUtil.getInfoItemReference(
+					httpServletRequest);
 
 			AnalyticsReportsInfoItemObjectProvider<Object>
 				analyticsReportsInfoItemObjectProvider =
@@ -138,7 +140,8 @@ public class GetDataMVCResourceCommand extends BaseMVCResourceCommand {
 				throw new PrincipalException.MustHavePermission(
 					themeDisplay.getPermissionChecker(),
 					infoItemReference.getClassName(),
-					_getClassPK(httpServletRequest), ActionKeys.VIEW);
+					AnalyticsReportsInfoItemUtil.getClassPK(httpServletRequest),
+					ActionKeys.VIEW);
 			}
 
 			AnalyticsReportsInfoItem<Object> analyticsReportsInfoItem =
@@ -235,38 +238,10 @@ public class GetDataMVCResourceCommand extends BaseMVCResourceCommand {
 		);
 	}
 
-	private String _getClassName(HttpServletRequest httpServletRequest) {
-		String className = ParamUtil.getString(httpServletRequest, "className");
-
-		if (Validator.isNull(className)) {
-			return Layout.class.getName();
-		}
-
-		return className;
-	}
-
-	private long _getClassPK(HttpServletRequest httpServletRequest) {
-		long classPK = ParamUtil.getLong(httpServletRequest, "classPK");
-
-		if (classPK == 0) {
-			ThemeDisplay themeDisplay =
-				(ThemeDisplay)httpServletRequest.getAttribute(
-					WebKeys.THEME_DISPLAY);
-
-			return themeDisplay.getPlid();
-		}
-
-		return classPK;
-	}
-
-	private String _getClassTypeName(HttpServletRequest httpServletRequest) {
-		return ParamUtil.getString(httpServletRequest, "classTypeName");
-	}
-
 	private JSONObject _getEndpointsJSONObject(
 		AnalyticsReportsInfoItem<Object> analyticsReportsInfoItem,
-		String canonicalURL, Locale locale, ResourceRequest resourceRequest,
-		ResourceResponse resourceResponse) {
+		InfoItemReference infoItemReference, Locale locale,
+		ResourceRequest resourceRequest, ResourceResponse resourceResponse) {
 
 		JSONObject jsonObject = _jsonFactory.createJSONObject();
 
@@ -283,28 +258,11 @@ public class GetDataMVCResourceCommand extends BaseMVCResourceCommand {
 			jsonObject.put(
 				objectValuePair.getKey(),
 				_getResourceURL(
-					canonicalURL, locale, resourceRequest, resourceResponse,
-					objectValuePair.getValue()));
+					infoItemReference, locale, resourceRequest,
+					resourceResponse, objectValuePair.getValue()));
 		}
 
 		return jsonObject;
-	}
-
-	private InfoItemReference _getInfoItemReference(
-		HttpServletRequest httpServletRequest) {
-
-		String classTypeName = _getClassTypeName(httpServletRequest);
-
-		if (Validator.isNull(classTypeName)) {
-			return new InfoItemReference(
-				_getClassName(httpServletRequest),
-				_getClassPK(httpServletRequest));
-		}
-
-		return new InfoItemReference(
-			_getClassName(httpServletRequest),
-			new ClassNameClassPKInfoItemIdentifier(
-				classTypeName, _getClassPK(httpServletRequest)));
 	}
 
 	private JSONObject _getJSONObject(
@@ -314,8 +272,6 @@ public class GetDataMVCResourceCommand extends BaseMVCResourceCommand {
 		Object object, ResourceRequest resourceRequest,
 		ResourceResponse resourceResponse, TimeRange timeRange) {
 
-		String canonicalURL = analyticsReportsInfoItem.getCanonicalURL(
-			object, urlLocale);
 		ResourceBundle resourceBundle = ResourceBundleUtil.getBundle(
 			locale, getClass());
 
@@ -325,11 +281,12 @@ public class GetDataMVCResourceCommand extends BaseMVCResourceCommand {
 			"author",
 			_getAuthorJSONObject(analyticsReportsInfoItem, locale, object)
 		).put(
-			"canonicalURL", canonicalURL
+			"canonicalURL",
+			analyticsReportsInfoItem.getCanonicalURL(object, urlLocale)
 		).put(
 			"endpoints",
 			_getEndpointsJSONObject(
-				analyticsReportsInfoItem, canonicalURL, urlLocale,
+				analyticsReportsInfoItem, infoItemReference, urlLocale,
 				resourceRequest, resourceResponse)
 		).put(
 			"hideAnalyticsReportsPanelURL",
@@ -438,30 +395,6 @@ public class GetDataMVCResourceCommand extends BaseMVCResourceCommand {
 				"classPK",
 				String.valueOf(classPKInfoItemIdentifier.getClassPK()));
 		}
-
-		resourceURL.setResourceID(resourceID);
-
-		return resourceURL;
-	}
-
-	private ResourceURL _getResourceURL(
-		String canonicalURL, Locale locale, ResourceRequest resourceRequest,
-		ResourceResponse resourceResponse, String resourceID) {
-
-		LiferayPortletRequest liferayPortletRequest =
-			_portal.getLiferayPortletRequest(resourceRequest);
-
-		ResourceURL resourceURL =
-			(ResourceURL)PortletURLBuilder.createLiferayPortletURL(
-				_portal.getLiferayPortletResponse(resourceResponse),
-				liferayPortletRequest.getPlid(),
-				liferayPortletRequest.getPortletName(),
-				PortletRequest.RESOURCE_PHASE, MimeResponse.Copy.PUBLIC
-			).setParameter(
-				"canonicalURL", canonicalURL
-			).setParameter(
-				"languageId", LocaleUtil.toLanguageId(locale)
-			).buildPortletURL();
 
 		resourceURL.setResourceID(resourceID);
 

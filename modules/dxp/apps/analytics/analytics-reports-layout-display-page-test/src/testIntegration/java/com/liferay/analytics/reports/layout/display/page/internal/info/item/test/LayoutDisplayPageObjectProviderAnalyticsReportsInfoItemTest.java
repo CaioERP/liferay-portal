@@ -21,9 +21,11 @@ import com.liferay.info.item.InfoItemReference;
 import com.liferay.info.item.provider.InfoItemFieldValuesProvider;
 import com.liferay.layout.display.page.LayoutDisplayPageObjectProvider;
 import com.liferay.layout.display.page.LayoutDisplayPageProvider;
+import com.liferay.layout.display.page.constants.LayoutDisplayPageWebKeys;
 import com.liferay.layout.page.template.model.LayoutPageTemplateEntry;
 import com.liferay.layout.page.template.test.util.DisplayPageTemplateTestUtil;
 import com.liferay.layout.test.util.LayoutTestUtil;
+import com.liferay.petra.function.UnsafeConsumer;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.ClassName;
 import com.liferay.portal.kernel.model.Group;
@@ -46,8 +48,12 @@ import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 
+import jakarta.servlet.http.HttpServletRequest;
+
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.List;
 
 import org.junit.AfterClass;
 import org.junit.Assert;
@@ -145,102 +151,115 @@ public class LayoutDisplayPageObjectProviderAnalyticsReportsInfoItemTest {
 				new MockObjectLayoutDisplayPageObjectProvider(
 					_className.getClassNameId(), _group.getGroupId());
 
-		Bundle bundle = FrameworkUtil.getBundle(
-			LayoutDisplayPageObjectProviderAnalyticsReportsInfoItemTest.class);
+		_withMockObjectLayoutDisplayPageObjectProvider(
+			mockObjectLayoutDisplayPageObjectProvider,
+			layoutPageTemplateEntry -> {
+				String canonicalURL =
+					_layoutDisplayPageObjectProviderAnalyticsReportsInfoItem.
+						getCanonicalURL(
+							mockObjectLayoutDisplayPageObjectProvider,
+							LocaleUtil.US);
 
-		BundleContext bundleContext = bundle.getBundleContext();
+				Assert.assertTrue(canonicalURL.contains("||separator||"));
+			});
+	}
 
-		ServiceRegistration<LayoutDisplayPageProvider<?>> serviceRegistration =
-			bundleContext.registerService(
-				(Class<LayoutDisplayPageProvider<?>>)
-					(Class<?>)LayoutDisplayPageProvider.class,
-				new LayoutDisplayPageProvider<MockObject>() {
+	@Test
+	public void testGetCanonicalURLWithLayout() throws Exception {
+		MockObjectLayoutDisplayPageObjectProvider
+			mockObjectLayoutDisplayPageObjectProvider =
+				new MockObjectLayoutDisplayPageObjectProvider(
+					_className.getClassNameId(), _group.getGroupId());
 
-					@Override
-					public String getClassName() {
-						return MockObject.class.getName();
-					}
+		_withMockObjectLayoutDisplayPageObjectProvider(
+			mockObjectLayoutDisplayPageObjectProvider,
+			layoutPageTemplateEntry -> {
+				Layout layout = LayoutTestUtil.addTypeContentLayout(_group);
 
-					@Override
-					public LayoutDisplayPageObjectProvider
-						getLayoutDisplayPageObjectProvider(
-							InfoItemReference infoItemReference) {
+				String canonicalURL =
+					_layoutAnalyticsReportsInfoItem.getCanonicalURL(
+						layout, LocaleUtil.US);
 
-						return mockObjectLayoutDisplayPageObjectProvider;
-					}
+				ServiceContext serviceContext =
+					ServiceContextThreadLocal.getServiceContext();
 
-					@Override
-					public LayoutDisplayPageObjectProvider
-						getLayoutDisplayPageObjectProvider(
-							long groupId, String urlTitle) {
+				HttpServletRequest httpServletRequest =
+					serviceContext.getRequest();
 
-						return mockObjectLayoutDisplayPageObjectProvider;
-					}
+				httpServletRequest.setAttribute(
+					LayoutDisplayPageWebKeys.
+						LAYOUT_DISPLAY_PAGE_OBJECT_PROVIDER,
+					mockObjectLayoutDisplayPageObjectProvider);
 
-					@Override
-					public String getURLSeparator() {
-						return "||separator||";
-					}
+				Assert.assertEquals(
+					canonicalURL,
+					_layoutAnalyticsReportsInfoItem.getCanonicalURL(
+						layout, LocaleUtil.US));
+				Assert.assertSame(
+					mockObjectLayoutDisplayPageObjectProvider,
+					httpServletRequest.getAttribute(
+						LayoutDisplayPageWebKeys.
+							LAYOUT_DISPLAY_PAGE_OBJECT_PROVIDER));
+			});
+	}
 
-				},
-				null);
+	@Test
+	public void testGetCanonicalURLWithoutDisplayPage() throws Exception {
+		Group group = GroupTestUtil.addGroup();
 
-		try {
-			LayoutPageTemplateEntry layoutPageTemplateEntry =
-				DisplayPageTemplateTestUtil.addDisplayPageTemplate(
-					_group.getGroupId(), _className.getClassNameId(), null,
-					true, WorkflowConstants.STATUS_APPROVED);
+		_groups.add(group);
 
-			_assetDisplayPageEntryLocalService.addAssetDisplayPageEntry(
-				TestPropsValues.getUserId(), _group.getGroupId(),
-				_className.getClassNameId(), 0,
-				layoutPageTemplateEntry.getLayoutPageTemplateEntryId(),
-				AssetDisplayPageConstants.TYPE_SPECIFIC,
-				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+		MockObjectLayoutDisplayPageObjectProvider
+			mockObjectLayoutDisplayPageObjectProvider =
+				new MockObjectLayoutDisplayPageObjectProvider(
+					_className.getClassNameId(), group.getGroupId());
 
-			ServiceContext serviceContext =
-				ServiceContextTestUtil.getServiceContext(_group.getGroupId());
-
-			MockHttpServletRequest mockHttpServletRequest =
-				new MockHttpServletRequest();
-
-			mockHttpServletRequest.setAttribute(
-				WebKeys.CURRENT_COMPLETE_URL, StringPool.BLANK);
-
-			ThemeDisplay themeDisplay = new ThemeDisplay();
-
-			themeDisplay.setCompany(
-				_companyLocalService.fetchCompany(
-					TestPropsValues.getCompanyId()));
-
-			Layout layout = LayoutTestUtil.addTypeContentLayout(_group);
-
-			themeDisplay.setLayoutSet(layout.getLayoutSet());
-
-			themeDisplay.setRequest(mockHttpServletRequest);
-			themeDisplay.setScopeGroupId(_group.getGroupId());
-			themeDisplay.setSiteGroupId(_group.getGroupId());
-
-			mockHttpServletRequest.setAttribute(
-				WebKeys.THEME_DISPLAY, themeDisplay);
-
-			serviceContext.setRequest(mockHttpServletRequest);
-
-			ServiceContextThreadLocal.pushServiceContext(serviceContext);
-
-			String canonicalURL =
+		_withMockObjectLayoutDisplayPageObjectProvider(
+			mockObjectLayoutDisplayPageObjectProvider,
+			layoutPageTemplateEntry -> Assert.assertEquals(
+				StringPool.BLANK,
 				_layoutDisplayPageObjectProviderAnalyticsReportsInfoItem.
 					getCanonicalURL(
 						mockObjectLayoutDisplayPageObjectProvider,
-						LocaleUtil.US);
+						LocaleUtil.US)));
+	}
 
-			Assert.assertTrue(canonicalURL.contains("||separator||"));
-		}
-		finally {
-			ServiceContextThreadLocal.popServiceContext();
+	@Test
+	public void testGetCanonicalURLWithoutDisplayPageAndSameItem()
+		throws Exception {
 
-			serviceRegistration.unregister();
-		}
+		Group group = GroupTestUtil.addGroup();
+
+		_groups.add(group);
+
+		MockObjectLayoutDisplayPageObjectProvider
+			mockObjectLayoutDisplayPageObjectProvider =
+				new MockObjectLayoutDisplayPageObjectProvider(
+					_className.getClassNameId(), group.getGroupId());
+
+		_withMockObjectLayoutDisplayPageObjectProvider(
+			mockObjectLayoutDisplayPageObjectProvider,
+			layoutPageTemplateEntry -> {
+				ServiceContext serviceContext =
+					ServiceContextThreadLocal.getServiceContext();
+
+				HttpServletRequest httpServletRequest =
+					serviceContext.getRequest();
+
+				httpServletRequest.setAttribute(
+					LayoutDisplayPageWebKeys.
+						LAYOUT_DISPLAY_PAGE_OBJECT_PROVIDER,
+					mockObjectLayoutDisplayPageObjectProvider);
+
+				String canonicalURL =
+					_layoutDisplayPageObjectProviderAnalyticsReportsInfoItem.
+						getCanonicalURL(
+							mockObjectLayoutDisplayPageObjectProvider,
+							LocaleUtil.US);
+
+				Assert.assertTrue(
+					canonicalURL.contains(_group.getFriendlyURL()));
+			});
 	}
 
 	@Test
@@ -380,6 +399,106 @@ public class LayoutDisplayPageObjectProviderAnalyticsReportsInfoItemTest {
 		}
 	}
 
+	private void _withMockObjectLayoutDisplayPageObjectProvider(
+			MockObjectLayoutDisplayPageObjectProvider
+				mockObjectLayoutDisplayPageObjectProvider,
+			UnsafeConsumer<LayoutPageTemplateEntry, Exception> unsafeConsumer)
+		throws Exception {
+
+		Bundle bundle = FrameworkUtil.getBundle(
+			LayoutDisplayPageObjectProviderAnalyticsReportsInfoItemTest.class);
+
+		BundleContext bundleContext = bundle.getBundleContext();
+
+		ServiceRegistration<LayoutDisplayPageProvider<?>> serviceRegistration =
+			bundleContext.registerService(
+				(Class<LayoutDisplayPageProvider<?>>)
+					(Class<?>)LayoutDisplayPageProvider.class,
+				new LayoutDisplayPageProvider<MockObject>() {
+
+					@Override
+					public String getClassName() {
+						return MockObject.class.getName();
+					}
+
+					@Override
+					public LayoutDisplayPageObjectProvider
+						getLayoutDisplayPageObjectProvider(
+							InfoItemReference infoItemReference) {
+
+						return mockObjectLayoutDisplayPageObjectProvider;
+					}
+
+					@Override
+					public LayoutDisplayPageObjectProvider
+						getLayoutDisplayPageObjectProvider(
+							long groupId, String urlTitle) {
+
+						return mockObjectLayoutDisplayPageObjectProvider;
+					}
+
+					@Override
+					public String getURLSeparator() {
+						return "||separator||";
+					}
+
+				},
+				null);
+
+		try {
+			LayoutPageTemplateEntry layoutPageTemplateEntry =
+				DisplayPageTemplateTestUtil.addDisplayPageTemplate(
+					_group.getGroupId(), _className.getClassNameId(), null,
+					true, WorkflowConstants.STATUS_APPROVED);
+
+			_assetDisplayPageEntryLocalService.addAssetDisplayPageEntry(
+				TestPropsValues.getUserId(), _group.getGroupId(),
+				_className.getClassNameId(), 0,
+				layoutPageTemplateEntry.getLayoutPageTemplateEntryId(),
+				AssetDisplayPageConstants.TYPE_SPECIFIC,
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+			ServiceContext serviceContext =
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+
+			MockHttpServletRequest mockHttpServletRequest =
+				new MockHttpServletRequest();
+
+			mockHttpServletRequest.setAttribute(
+				WebKeys.CURRENT_COMPLETE_URL, StringPool.BLANK);
+			mockHttpServletRequest.setAttribute(
+				WebKeys.CURRENT_URL, StringPool.SLASH);
+
+			ThemeDisplay themeDisplay = new ThemeDisplay();
+
+			themeDisplay.setCompany(
+				_companyLocalService.fetchCompany(
+					TestPropsValues.getCompanyId()));
+
+			Layout layout = LayoutTestUtil.addTypeContentLayout(_group);
+
+			themeDisplay.setLayoutSet(layout.getLayoutSet());
+
+			themeDisplay.setRequest(mockHttpServletRequest);
+			themeDisplay.setScopeGroupId(_group.getGroupId());
+			themeDisplay.setSiteGroupId(_group.getGroupId());
+
+			mockHttpServletRequest.setAttribute(
+				WebKeys.THEME_DISPLAY, themeDisplay);
+
+			serviceContext.setRequest(mockHttpServletRequest);
+
+			ServiceContextThreadLocal.pushServiceContext(serviceContext);
+
+			unsafeConsumer.accept(layoutPageTemplateEntry);
+		}
+		finally {
+			ServiceContextThreadLocal.popServiceContext();
+
+			serviceRegistration.unregister();
+		}
+	}
+
 	private static ClassName _className;
 
 	@Inject
@@ -391,6 +510,14 @@ public class LayoutDisplayPageObjectProviderAnalyticsReportsInfoItemTest {
 
 	@DeleteAfterTestRun
 	private Group _group;
+
+	@DeleteAfterTestRun
+	private final List<Group> _groups = new ArrayList<>();
+
+	@Inject(
+		filter = "component.name=com.liferay.analytics.reports.layout.internal.info.item.LayoutAnalyticsReportsInfoItem"
+	)
+	private AnalyticsReportsInfoItem<Layout> _layoutAnalyticsReportsInfoItem;
 
 	@Inject(
 		filter = "model.class.name=com.liferay.layout.display.page.LayoutDisplayPageObjectProvider"

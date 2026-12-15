@@ -7,6 +7,7 @@ package com.liferay.analytics.reports.layout.internal.info.item;
 
 import com.liferay.analytics.reports.info.item.AnalyticsReportsInfoItem;
 import com.liferay.info.type.WebImage;
+import com.liferay.layout.display.page.constants.LayoutDisplayPageWebKeys;
 import com.liferay.layout.seo.kernel.LayoutSEOLink;
 import com.liferay.layout.seo.kernel.LayoutSEOLinkManager;
 import com.liferay.petra.string.StringPool;
@@ -27,6 +28,8 @@ import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.Validator;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -93,10 +96,22 @@ public class LayoutAnalyticsReportsInfoItem
 			return StringPool.BLANK;
 		}
 
+		ServiceContext serviceContext =
+			ServiceContextThreadLocal.getServiceContext();
+
+		HttpServletRequest httpServletRequest = serviceContext.getRequest();
+
+		Object layoutDisplayPageObjectProvider =
+			httpServletRequest.getAttribute(
+				LayoutDisplayPageWebKeys.LAYOUT_DISPLAY_PAGE_OBJECT_PROVIDER);
+
+		httpServletRequest.removeAttribute(
+			LayoutDisplayPageWebKeys.LAYOUT_DISPLAY_PAGE_OBJECT_PROVIDER);
+
 		try {
 			String canonicalURL = _portal.getCanonicalURL(
-				_getCompleteURL(themeDisplay), themeDisplay, layout, false,
-				false);
+				_portal.getLayoutURL(layout, themeDisplay), themeDisplay,
+				layout, false, false);
 
 			LayoutSEOLink layoutSEOLink =
 				_layoutSEOLinkManager.getCanonicalLayoutSEOLink(
@@ -114,6 +129,11 @@ public class LayoutAnalyticsReportsInfoItem
 			_log.error(portalException);
 
 			return StringPool.BLANK;
+		}
+		finally {
+			httpServletRequest.setAttribute(
+				LayoutDisplayPageWebKeys.LAYOUT_DISPLAY_PAGE_OBJECT_PROVIDER,
+				layoutDisplayPageObjectProvider);
 		}
 	}
 
@@ -173,17 +193,6 @@ public class LayoutAnalyticsReportsInfoItem
 		}
 
 		return true;
-	}
-
-	private String _getCompleteURL(ThemeDisplay themeDisplay) {
-		try {
-			return _portal.getLayoutURL(themeDisplay);
-		}
-		catch (PortalException portalException) {
-			_log.error(portalException);
-
-			return _portal.getCurrentCompleteURL(themeDisplay.getRequest());
-		}
 	}
 
 	private ThemeDisplay _getThemeDisplay() {

@@ -5,10 +5,12 @@
 
 package com.liferay.analytics.reports.web.internal.portlet.action;
 
+import com.liferay.analytics.reports.info.item.AnalyticsReportsInfoItemRegistry;
 import com.liferay.analytics.reports.web.internal.constants.AnalyticsReportsPortletKeys;
 import com.liferay.analytics.reports.web.internal.data.provider.AnalyticsReportsDataProvider;
 import com.liferay.analytics.reports.web.internal.model.HistoricalMetric;
 import com.liferay.analytics.reports.web.internal.model.TimeSpan;
+import com.liferay.analytics.reports.web.internal.util.AnalyticsReportsInfoItemUtil;
 import com.liferay.analytics.settings.rest.manager.AnalyticsSettingsManager;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
@@ -63,8 +65,8 @@ public class GetHistoricalReadsMVCResourceCommand
 			int timeSpanOffset = ParamUtil.getInteger(
 				resourceRequest, "timeSpanOffset");
 
-			String canonicalURL = ParamUtil.getString(
-				resourceRequest, "canonicalURL");
+			String canonicalURL = AnalyticsReportsInfoItemUtil.getCanonicalURL(
+				_analyticsReportsInfoItemRegistry, resourceRequest);
 
 			HistoricalMetric historicalMetric =
 				analyticsReportsDataProvider.getHistoricalReadsHistoricalMetric(
@@ -95,6 +97,9 @@ public class GetHistoricalReadsMVCResourceCommand
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		GetHistoricalReadsMVCResourceCommand.class);
+
+	@Reference
+	private AnalyticsReportsInfoItemRegistry _analyticsReportsInfoItemRegistry;
 
 	@Reference
 	private AnalyticsSettingsManager _analyticsSettingsManager;
