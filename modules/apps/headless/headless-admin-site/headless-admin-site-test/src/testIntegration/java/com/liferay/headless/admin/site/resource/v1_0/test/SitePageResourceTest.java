@@ -14,10 +14,13 @@ import com.liferay.asset.kernel.model.AssetVocabulary;
 import com.liferay.asset.kernel.service.AssetCategoryLocalService;
 import com.liferay.asset.kernel.service.AssetVocabularyLocalService;
 import com.liferay.asset.publisher.constants.AssetPublisherPortletKeys;
+import com.liferay.depot.service.DepotEntryGroupRelLocalService;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.document.library.kernel.model.DLFolder;
 import com.liferay.document.library.test.util.DLTestUtil;
 import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
+import com.liferay.exportimport.report.constants.ExportImportReportEntryConstants;
+import com.liferay.exportimport.report.service.ExportImportReportEntryLocalService;
 import com.liferay.exportimport.test.rule.LazyReferencingTestRule;
 import com.liferay.exportimport.test.util.LazyReferencingTestUtil;
 import com.liferay.fragment.cache.FragmentEntryLinkCache;
@@ -96,7 +99,9 @@ import com.liferay.info.item.provider.InfoItemFormProvider;
 import com.liferay.layout.content.model.LayoutContentVersion;
 import com.liferay.layout.content.service.LayoutContentVersionLocalService;
 import com.liferay.layout.manager.LayoutLockManager;
+import com.liferay.layout.page.template.constants.LayoutPageTemplateEntryTypeConstants;
 import com.liferay.layout.page.template.model.LayoutPageTemplateEntry;
+import com.liferay.layout.page.template.test.util.LayoutPageTemplateTestUtil;
 import com.liferay.layout.provider.LayoutStructureProvider;
 import com.liferay.layout.seo.service.LayoutSEOEntryLocalService;
 import com.liferay.layout.test.util.ContentLayoutTestUtil;
@@ -159,6 +164,7 @@ import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.BundleContextTestUtil;
+import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -411,7 +417,10 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 	}
 
 	@FeatureFlags(
-		featureFlags = {@FeatureFlag("LPD-38869"), @FeatureFlag("LPD-81022")}
+		featureFlags = {
+			@FeatureFlag("LPD-38869"), @FeatureFlag("LPD-57283"),
+			@FeatureFlag("LPD-81022")
+		}
 	)
 	@Override
 	@Test
@@ -422,6 +431,9 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		}
 	)
 	public void testPostSiteSitePage() throws Exception {
+		FeatureFlagTestUtil.invokeFeatureFlagListeners(
+			testGroup.getCompanyId(), true, "LPD-57283");
+
 		super.testPostSiteSitePage();
 
 		ServiceContext serviceContext =
@@ -504,7 +516,12 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 				serviceContext));
 	}
 
-	@FeatureFlag("LPD-38869")
+	@FeatureFlags(
+		featureFlags = {
+			@FeatureFlag("LPD-38869"), @FeatureFlag("LPD-57283"),
+			@FeatureFlag("LPD-81022")
+		}
+	)
 	@Override
 	@Test
 	@TestInfo(
@@ -512,11 +529,14 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			"LPD-72013", "LPD-74331", "LPD-75450", "LPD-77124", "LPD-77505",
 			"LPD-77576", "LPD-77852", "LPD-78667", "LPD-79415", "LPD-80061",
 			"LPD-81793", "LPD-83094", "LPD-97454", "LPD-97551", "LPD-101044",
-			"LPD-101791", "LPD-103694", "LPD-110626", "LPD-113027",
-			"LPD-114784", "LPD-116351"
+			"LPD-101791", "LPD-103694", "LPD-109973", "LPD-110626",
+			"LPD-113027", "LPD-114784", "LPD-116351", "LPD-116480"
 		}
 	)
 	public void testPutSiteSitePage() throws Exception {
+		FeatureFlagTestUtil.invokeFeatureFlagListeners(
+			testGroup.getCompanyId(), true, "LPD-57283");
+
 		ServiceContext serviceContext =
 			ServiceContextTestUtil.getServiceContext(
 				testGroup.getGroupId(), TestPropsValues.getUserId());
@@ -535,6 +555,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		_testPutSiteSitePageWithCachedFragmentEntryLink();
 		_testPutSiteSitePageWithContentPageSpecification();
 		_testPutSiteSitePageWithDefaultAssetPublisher();
+		_testPutSiteSitePageWithDesignLibraryMasterLayout();
 		_testPutSiteSitePageWithDuplicatePageExperienceUUID();
 		_testPutSiteSitePageWithDuplicateUUID();
 		_testPutSiteSitePageWithEmptyLayout();
@@ -843,6 +864,24 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		ContentLayoutTestUtil.publishLayout(draftLayout, layout);
 	}
 
+	private Layout _addLayout(Layout stagingLayout) throws Exception {
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(
+				testGroup.getGroupId(), TestPropsValues.getUserId());
+
+		serviceContext.setUuid(stagingLayout.getUuid());
+
+		return _layoutLocalService.addLayout(
+			RandomTestUtil.randomString(), TestPropsValues.getUserId(),
+			testGroup.getGroupId(), false,
+			LayoutConstants.DEFAULT_PARENT_LAYOUT_ID, 0, 0,
+			stagingLayout.getNameMap(), Collections.emptyMap(),
+			Collections.emptyMap(), Collections.emptyMap(),
+			Collections.emptyMap(), LayoutConstants.TYPE_PORTLET, null, false,
+			false, stagingLayout.getFriendlyURLMap(), null, null,
+			serviceContext);
+	}
+
 	private Layout _addLayout(
 			String type, String typeSettings, ServiceContext serviceContext)
 		throws Exception {
@@ -853,7 +892,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			RandomTestUtil.randomLocaleStringMap(), Collections.emptyMap(),
 			Collections.emptyMap(), Collections.emptyMap(),
 			Collections.emptyMap(), type, typeSettings, false, false,
-			Collections.emptyMap(), null, serviceContext);
+			Collections.emptyMap(), null, null, serviceContext);
 	}
 
 	private void _addStatus(
@@ -4331,12 +4370,58 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		SitePageResource sitePageResource = _getSitePageResource(
 			"pageSpecifications");
 
+		ProblemExceptionTestUtil.assertProblemException(
+			"NOT_FOUND", null,
+			() -> sitePageResource.postSiteSitePage(
+				testGroup.getExternalReferenceCode(), false, sitePage));
+
+		Group connectedDesignLibraryGroup =
+			DesignLibraryTestUtil.addDesignLibraryGroup(
+				testGroup.getGroupId(), true);
+
+		LayoutPageTemplateEntry masterLayoutPageTemplateEntry =
+			LayoutPageTemplateTestUtil.addLayoutPageTemplateEntry(
+				connectedDesignLibraryGroup.getGroupId(),
+				LayoutPageTemplateEntryTypeConstants.MASTER_LAYOUT,
+				WorkflowConstants.STATUS_APPROVED);
+
+		for (PageSpecification pageSpecification : pageSpecifications) {
+			ContentPageSpecification contentPageSpecification =
+				(ContentPageSpecification)pageSpecification;
+
+			Settings settings = contentPageSpecification.getSettings();
+
+			ItemExternalReference itemExternalReference =
+				settings.getMasterPageItemExternalReference();
+
+			itemExternalReference.setExternalReferenceCode(
+				masterLayoutPageTemplateEntry::getExternalReferenceCode);
+
+			Scope scope = itemExternalReference.getScope();
+
+			scope.setExternalReferenceCode(
+				connectedDesignLibraryGroup::getExternalReferenceCode);
+		}
+
 		SitePage postSitePage = sitePageResource.postSiteSitePage(
 			testGroup.getExternalReferenceCode(), false, sitePage);
 
 		_assertPageSpecifications(
 			(ContentPageSpecification)pageSpecifications[1],
 			(ContentPageSpecification)pageSpecifications[0], postSitePage);
+
+		Layout layout = _layoutLocalService.getLayoutByExternalReferenceCode(
+			postSitePage.getExternalReferenceCode(), testGroup.getGroupId());
+
+		LayoutTestUtil.assertMasterLayout(
+			layout, masterLayoutPageTemplateEntry.getExternalReferenceCode(),
+			connectedDesignLibraryGroup.getExternalReferenceCode(),
+			masterLayoutPageTemplateEntry.getPlid());
+		LayoutTestUtil.assertMasterLayout(
+			layout.fetchDraftLayout(),
+			masterLayoutPageTemplateEntry.getExternalReferenceCode(),
+			connectedDesignLibraryGroup.getExternalReferenceCode(),
+			masterLayoutPageTemplateEntry.getPlid());
 	}
 
 	private void _testPostSiteSitePageWithPageElements() throws Exception {
@@ -5060,6 +5145,56 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 			portletId,
 			layout.getTypeSettingsProperty(
 				LayoutTypePortletConstants.DEFAULT_ASSET_PUBLISHER_PORTLET_ID));
+	}
+
+	private void _testPutSiteSitePageWithDesignLibraryMasterLayout()
+		throws Exception {
+
+		Group designLibraryGroup = DesignLibraryTestUtil.addDesignLibraryGroup(
+			testGroup.getGroupId(), true);
+		Layout layout = LayoutTestUtil.addTypeContentLayout(testGroup);
+
+		LayoutPageTemplateEntry masterLayoutPageTemplateEntry =
+			LayoutPageTemplateTestUtil.addLayoutPageTemplateEntry(
+				designLibraryGroup.getGroupId(),
+				LayoutPageTemplateEntryTypeConstants.MASTER_LAYOUT,
+				WorkflowConstants.STATUS_APPROVED);
+
+		_layoutLocalService.updateMasterLayoutPageTemplateEntry(
+			layout.getGroupId(), layout.isPrivateLayout(), layout.getLayoutId(),
+			masterLayoutPageTemplateEntry.getExternalReferenceCode(),
+			designLibraryGroup.getExternalReferenceCode());
+
+		SitePageResource sitePageResource = _getSitePageResource(
+			"pageSpecifications");
+
+		SitePage sitePage = sitePageResource.getSiteSitePage(
+			testGroup.getExternalReferenceCode(),
+			layout.getExternalReferenceCode());
+
+		sitePageResource.putSiteSitePage(
+			testGroup.getExternalReferenceCode(),
+			layout.getExternalReferenceCode(), false, sitePage);
+
+		LayoutTestUtil.assertMasterLayout(
+			_layoutLocalService.getLayout(layout.getPlid()),
+			masterLayoutPageTemplateEntry.getExternalReferenceCode(),
+			designLibraryGroup.getExternalReferenceCode(),
+			masterLayoutPageTemplateEntry.getPlid());
+
+		_depotEntryGroupRelLocalService.deleteDepotEntryGroupRel(
+			_depotEntryGroupRelLocalService.
+				fetchDepotEntryGroupRelByDepotEntryIdToGroupId(
+					designLibraryGroup.getClassPK(), testGroup.getGroupId()));
+
+		sitePageResource.putSiteSitePage(
+			testGroup.getExternalReferenceCode(),
+			layout.getExternalReferenceCode(), false, sitePage);
+
+		LayoutTestUtil.assertMasterLayout(
+			_layoutLocalService.getLayout(layout.getPlid()),
+			masterLayoutPageTemplateEntry.getExternalReferenceCode(),
+			designLibraryGroup.getExternalReferenceCode(), 0);
 	}
 
 	private void _testPutSiteSitePageWithDuplicatePageExperienceUUID()
@@ -6201,6 +6336,8 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		_testPutSiteSitePageWithStagingImportByAnotherUser(serviceContext);
 		_testPutSiteSitePageWithStagingImportWithLastImportUser(serviceContext);
 		_testPutSiteSitePageWithStagingImportWithLayoutUUID();
+		_testPutSiteSitePageWithStagingImportWithParentLayout();
+		_testPutSiteSitePageWithStagingImportWithParentLayoutUUID();
 	}
 
 	private void _testPutSiteSitePageWithStagingImport(
@@ -6360,20 +6497,7 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 		Layout stagingLayout = LayoutTestUtil.addTypePortletLayout(
 			irrelevantGroup);
 
-		ServiceContext serviceContext =
-			ServiceContextTestUtil.getServiceContext(
-				testGroup.getGroupId(), TestPropsValues.getUserId());
-
-		serviceContext.setUuid(stagingLayout.getUuid());
-
-		Layout liveLayout = _layoutLocalService.addLayout(
-			RandomTestUtil.randomString(), TestPropsValues.getUserId(),
-			testGroup.getGroupId(), false,
-			LayoutConstants.DEFAULT_PARENT_LAYOUT_ID, 0, 0,
-			stagingLayout.getNameMap(), Collections.emptyMap(),
-			Collections.emptyMap(), Collections.emptyMap(),
-			Collections.emptyMap(), LayoutConstants.TYPE_PORTLET, null, false,
-			false, stagingLayout.getFriendlyURLMap(), null, serviceContext);
+		Layout liveLayout = _addLayout(stagingLayout);
 
 		SitePage sitePage = sitePageResource.getSiteSitePage(
 			irrelevantGroup.getExternalReferenceCode(),
@@ -6397,6 +6521,169 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 				testGroup.getGroupId());
 
 		Assert.assertEquals(liveLayout.getPlid(), importedLiveLayout.getPlid());
+	}
+
+	private void _testPutSiteSitePageWithStagingImportWithParentLayout()
+		throws Exception {
+
+		Layout stagingParentLayout = LayoutTestUtil.addTypePortletLayout(
+			irrelevantGroup);
+
+		Layout stagingChildLayout = LayoutTestUtil.addTypePortletLayout(
+			irrelevantGroup, stagingParentLayout.getPlid());
+
+		SitePage childSitePage = sitePageResource.getSiteSitePage(
+			irrelevantGroup.getExternalReferenceCode(),
+			stagingChildLayout.getExternalReferenceCode());
+
+		SitePage parentSitePage = sitePageResource.getSiteSitePage(
+			irrelevantGroup.getExternalReferenceCode(),
+			stagingParentLayout.getExternalReferenceCode());
+
+		int layoutsCount = _layoutLocalService.getLayoutsCount(
+			testGroup.getGroupId());
+
+		try (SafeCloseable safeCloseable1 =
+				_setExportImportThreadLocalWithSafeCloseable(
+					"_layoutImportInProcess", true);
+			SafeCloseable safeCloseable2 =
+				_setExportImportThreadLocalWithSafeCloseable(
+					"_layoutStagingInProcess", true);
+			SafeCloseable safeCloseable3 =
+				LazyReferencingTestUtil.setLazyReferencingWithSafeCloseable(
+					true)) {
+
+			sitePageResource.putSiteSitePage(
+				testGroup.getExternalReferenceCode(),
+				childSitePage.getExternalReferenceCode(), false, childSitePage);
+
+			sitePageResource.putSiteSitePage(
+				testGroup.getExternalReferenceCode(),
+				parentSitePage.getExternalReferenceCode(), false,
+				parentSitePage);
+		}
+
+		Assert.assertEquals(
+			layoutsCount + 2,
+			_layoutLocalService.getLayoutsCount(testGroup.getGroupId()));
+
+		Layout importedLiveParentLayout =
+			_layoutLocalService.getLayoutByExternalReferenceCode(
+				stagingParentLayout.getExternalReferenceCode(),
+				testGroup.getGroupId());
+
+		Layout importedLiveChildLayout =
+			_layoutLocalService.getLayoutByExternalReferenceCode(
+				stagingChildLayout.getExternalReferenceCode(),
+				testGroup.getGroupId());
+
+		Assert.assertEquals(
+			importedLiveParentLayout.getPlid(),
+			importedLiveChildLayout.getParentPlid());
+
+		Assert.assertEquals(
+			LayoutConstants.TYPE_PORTLET, importedLiveParentLayout.getType());
+	}
+
+	private void _testPutSiteSitePageWithStagingImportWithParentLayoutUUID()
+		throws Exception {
+
+		Layout stagingParentLayout = LayoutTestUtil.addTypePortletLayout(
+			irrelevantGroup);
+
+		Layout liveParentLayout = _addLayout(stagingParentLayout);
+
+		Layout stagingChildLayout = LayoutTestUtil.addTypePortletLayout(
+			irrelevantGroup, stagingParentLayout.getPlid());
+
+		Layout stagingLinkToPageLayout =
+			LayoutTestUtil.addTypeLinkToLayoutLayout(
+				irrelevantGroup.getGroupId(),
+				stagingParentLayout.getLayoutId());
+
+		SitePage childSitePage = sitePageResource.getSiteSitePage(
+			irrelevantGroup.getExternalReferenceCode(),
+			stagingChildLayout.getExternalReferenceCode());
+
+		SitePage linkToPageSitePage = sitePageResource.getSiteSitePage(
+			irrelevantGroup.getExternalReferenceCode(),
+			stagingLinkToPageLayout.getExternalReferenceCode());
+
+		SitePage parentSitePage = sitePageResource.getSiteSitePage(
+			irrelevantGroup.getExternalReferenceCode(),
+			stagingParentLayout.getExternalReferenceCode());
+
+		int layoutsCount = _layoutLocalService.getLayoutsCount(
+			testGroup.getGroupId());
+
+		try (SafeCloseable safeCloseable1 =
+				_setExportImportThreadLocalWithSafeCloseable(
+					"_layoutImportInProcess", true);
+			SafeCloseable safeCloseable2 =
+				_setExportImportThreadLocalWithSafeCloseable(
+					"_layoutStagingInProcess", true);
+			SafeCloseable safeCloseable3 =
+				LazyReferencingTestUtil.setLazyReferencingWithSafeCloseable(
+					true)) {
+
+			sitePageResource.putSiteSitePage(
+				testGroup.getExternalReferenceCode(),
+				childSitePage.getExternalReferenceCode(), false, childSitePage);
+
+			sitePageResource.putSiteSitePage(
+				testGroup.getExternalReferenceCode(),
+				linkToPageSitePage.getExternalReferenceCode(), false,
+				linkToPageSitePage);
+
+			sitePageResource.putSiteSitePage(
+				testGroup.getExternalReferenceCode(),
+				parentSitePage.getExternalReferenceCode(), false,
+				parentSitePage);
+		}
+
+		Assert.assertTrue(
+			ListUtil.exists(
+				_exportImportReportEntryLocalService.
+					getExportImportReportEntries(testGroup.getCompanyId(), 0),
+				exportImportReportEntry ->
+					Objects.equals(
+						exportImportReportEntry.getClassExternalReferenceCode(),
+						stagingParentLayout.getExternalReferenceCode()) &&
+					(exportImportReportEntry.getStatus() ==
+						ExportImportReportEntryConstants.STATUS_RESOLVED) &&
+					(exportImportReportEntry.getType() ==
+						ExportImportReportEntryConstants.TYPE_EMPTY)));
+		Assert.assertEquals(
+			layoutsCount + 2,
+			_layoutLocalService.getLayoutsCount(testGroup.getGroupId()));
+
+		Layout importedLiveChildLayout =
+			_layoutLocalService.getLayoutByExternalReferenceCode(
+				stagingChildLayout.getExternalReferenceCode(),
+				testGroup.getGroupId());
+
+		Assert.assertEquals(
+			liveParentLayout.getPlid(),
+			importedLiveChildLayout.getParentPlid());
+
+		Layout importedLiveLinkToPageLayout =
+			_layoutLocalService.getLayoutByExternalReferenceCode(
+				stagingLinkToPageLayout.getExternalReferenceCode(),
+				testGroup.getGroupId());
+
+		Layout linkedToLayout =
+			importedLiveLinkToPageLayout.getLinkedToLayout();
+
+		Assert.assertEquals(
+			liveParentLayout.getPlid(), linkedToLayout.getPlid());
+
+		Layout importedLiveParentLayout =
+			_layoutLocalService.getLayoutByExternalReferenceCode(
+				stagingParentLayout.getExternalReferenceCode(),
+				testGroup.getGroupId());
+
+		Assert.assertEquals(
+			liveParentLayout.getPlid(), importedLiveParentLayout.getPlid());
 	}
 
 	private void _testPutSiteSitePageWithWidgetPageSettings() throws Exception {
@@ -6695,6 +6982,13 @@ public class SitePageResourceTest extends BaseSitePageResourceTestCase {
 	@Inject
 	private DefaultInputFragmentEntryConfigurationProvider
 		_defaultInputFragmentEntryConfigurationProvider;
+
+	@Inject
+	private DepotEntryGroupRelLocalService _depotEntryGroupRelLocalService;
+
+	@Inject
+	private ExportImportReportEntryLocalService
+		_exportImportReportEntryLocalService;
 
 	@Inject
 	private FragmentCollectionContributorRegistry
